@@ -1,0 +1,232 @@
+.TH GIT-TMP 1 "2026-12-10" "git-tmp" "User Commands"
+.SH NAME
+git-tmp \- manage a worktree's ignored .tmp/ store for working documents
+.SH SYNOPSIS
+.B git-tmp
+.RB [ ls ]
+.RB [ \-\-all ]
+.RB [ \-\-json ]
+.br
+.B git-tmp path
+.RI [ path ]
+.br
+.B git-tmp pin
+.I path
+.br
+.B git-tmp unpin
+.I path
+.br
+.B git-tmp rm
+.RB [ \-\-force ]
+.IR path ...
+.br
+.B git-tmp prune
+.RB [ \-\-older
+.IR age ]
+.RB [ \-n ]
+.SH DESCRIPTION
+.B git-tmp
+gives each Git worktree an ignored
+.I .tmp/
+directory for specs, plans, reviews, and handoff notes. Each worktree has its
+own store at the root of its checkout. The store's own
+.I .tmp/.gitignore
+contains the single pattern
+.B *
+and marks the store as managed by
+.BR git-tmp .
+.PP
+A top-level file or folder in the store is an
+.IR entry .
+Entries are the unit of listing, aging, and pruning.
+.SH COMMANDS
+.TP
+.BR ls " [" \-\-all "] [" \-\-json ]
+List entries in this worktree with their last activity, file count, and pin
+state. This is the default command. A folder's last activity is the newest file
+modification time inside it, or the folder's own time when it holds no files.
+Listing never creates a store.
+.TP
+.BR path " [\fIpath\fR]"
+Create the store if needed and print an absolute path. With no argument, print
+the store itself. Missing parent folders are created; the final file is not. A
+trailing
+.B /
+creates the folder too. If Git reports the store as visible, a warning is
+printed and the path is still returned.
+.TP
+.BI pin " path"
+Protect a path from
+.B rm
+and
+.BR prune .
+The path must exist. Pinning a pinned path changes nothing.
+.TP
+.BI unpin " path"
+Remove a path's protection. Unpinning an unpinned path changes nothing.
+.TP
+.BR rm " [" \-\-force "] \fIpath\fR..."
+Move paths to the Trash. A path that is pinned, or contains a pinned path, is
+refused unless
+.B \-\-force
+is given. Pins for a removed path and its descendants are dropped. Each path is
+processed even if an earlier one fails.
+.TP
+.BR prune " [" \-\-older " \fIage\fR] [" \-n ]
+Remove unpinned entries whose last activity is older than
+.IR age .
+A pin anywhere in an entry protects the whole entry.
+.SH OPTIONS
+.TP
+.B \-\-all
+List entries in every worktree of the repository, with
+.B worktree
+and
+.B branch
+columns. Other worktrees' stores are read in place and never created or
+modified. An unsafe store in another worktree is skipped with a warning.
+.TP
+.B \-\-json
+Print entries as a JSON array. Each entry has
+.BR name ,
+.BR path ,
+.BR dir ,
+.BR modified ,
+.BR files ,
+and
+.BR pinned .
+With
+.BR \-\-all ,
+entries also have
+.B worktree
+and
+.BR branch ,
+which is empty for a detached HEAD.
+.TP
+.B \-\-force
+Remove pinned paths and their pins.
+.TP
+.BI \-\-older " age"
+Prune entries older than
+.IR age .
+Ages accept days
+.RB ( 7d ),
+weeks
+.RB ( 2w ),
+and Go durations
+.RB ( 36h ).
+.TP
+.B \-n
+Print the entries
+.B prune
+would remove without removing them.
+.TP
+.BR \-h ", " \-\-help
+Print usage information and exit. Git intercepts
+.B git tmp \-\-help
+to show this page, so use
+.B \-h
+for the usage text.
+.TP
+.BR \-v ", " \-\-version
+Print the version and exit.
+.TP
+.B \-\-
+Treat every following argument as a path, even if it begins with a dash.
+.SH PATHS
+A
+.I path
+is relative to
+.IR .tmp/ ,
+such as
+.IR auth/plan.md ,
+.IR auth/ ,
+or
+.IR notes.md .
+It must stay inside the store. The first component must match
+.B ^[a-z0-9][a-z0-9._\-]{0,63}$
+which keeps names typeable and blocks tool files such as
+.IR .pins .
+Symlinks in a path are rejected. Top-level symlinks are skipped with a warning
+by
+.B ls
+and
+.BR prune ;
+remove them by hand.
+.SH PINS
+Pinned paths are stored in
+.IR .tmp/.pins ,
+sorted, one per line. Pin paths match case-insensitively. Lines that match
+nothing, such as a pinned file renamed by hand, are ignored.
+.SH REMOVAL
+.B rm
+and
+.B prune
+use the first
+.B trash
+on
+.BR PATH ,
+then
+.BR "gio trash" .
+If neither is available, they print a warning and delete permanently. If the
+selected tool fails, the path is left in place, the error is reported, and the
+remaining paths are still processed.
+.SH CONFIGURATION
+Read with
+.BR "git config \-\-get" ,
+so it can be set per repository or globally.
+.TP
+.B tmp.pruneAge
+Default for
+.BR "prune \-\-older" .
+Defaults to
+.BR 3d .
+.PP
+.RS
+.EX
+git config \-\-global tmp.pruneAge 7d
+.EE
+.RE
+.SH EXIT STATUS
+.TP
+.B 0
+Success, including a visible-store warning,
+.BR \-h ,
+and
+.BR \-v .
+.TP
+.B 1
+Usage, validation, pin, or removal error.
+.TP
+.B 2
+Unsafe store: tracked files in
+.IR .tmp/ ,
+an unmanaged store without the marker, or a symlinked store root or tool file.
+.TP
+.B 128
+Not in a Git worktree.
+.PP
+Errors print a line beginning
+.B error:
+to standard error.
+.SH EXAMPLES
+.EX
+$ git tmp path auth/
+$ printf '# Plan\en' > "$(git tmp path auth/plan.md)"
+$ git tmp
+$ git tmp ls \-\-all \-\-json
+$ git tmp pin auth/plan.md
+$ git tmp prune \-n \-\-older 2w
+$ git tmp rm \-\-force auth
+$ git \-C ~/src/my\-repo tmp ls
+.EE
+.SH CAVEATS
+Keep durable documents outside
+.IR .tmp/ .
+.B git worktree remove
+and
+.B git clean \-fdx
+can delete the store, including pinned entries.
+.SH SEE ALSO
+.BR git (1),
+.BR git-worktree (1)
