@@ -1,3 +1,3 @@
 module github.com/arbourd/git-tmp
 
-go 1.27.4
+go 1.27.5
