@@ -4,7 +4,7 @@
 
 ## Installation
 
-Requires Git 2.7 or newer.
+Requires Git 2.36 or newer.
 
 Install with Homebrew.
 
