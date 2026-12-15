@@ -4,7 +4,7 @@
 
 ## Installation
 
-`git-tmp` runs on macOS and Linux and requires Git 2.7 or later.
+`git-tmp` runs on macOS and Linux and requires Git 2.36 or later.
 
 Install with Homebrew.
 

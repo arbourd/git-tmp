@@ -1,17 +1,32 @@
 # AGENTS.md
 
-`git-tmp` is a Go CLI run as `git tmp` that manages a per-worktree `.tmp/` store.
+`git-tmp` manages a separate `.tmp/` store for each worktree.
 
-- Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing command behavior, storage, or worktree discovery.
-- Update [README.md](README.md), the `usage` text in `main.go`, and [man/git-tmp.1](man/git-tmp.1) when user-facing behavior changes.
-- Update the [bundled skill](skills/git-tmp/SKILL.md) when changes affect its commands or workflows.
+## Change behavior
+
+- Before changing commands or worktree discovery, read [Command flow](ARCHITECTURE.md#command-flow).
+- Before changing file access, pins, or removal, read [Store](ARCHITECTURE.md#store) and [Cleanup](ARCHITECTURE.md#cleanup). Preserve store ownership, symlink checks, and pin protection.
 - Use only the Go standard library.
-- Use real Git repositories from `internal/gittest` for tests that exercise Git.
 
-Run all three commands before reporting completion. Report any failures.
+## Test locally
+
+- Use real Git repositories from `internal/gittest` for tests that exercise Git. Use disposable worktrees for manual tests of `prune`, `rm`, and `pin`. Control `PATH` in removal tests to select `trash`, `gio`, or direct deletion.
+
+## Update CLI documentation
+
+- For user-facing CLI changes, update the affected `usage` text in `main.go`, [man page](man/git-tmp.1), [README](README.md), and [bundled skill](skills/git-tmp/SKILL.md). Update the skill when its documented workflows change.
+- For new Git commands or flags, verify compatibility with the minimum Git version in [Installation](README.md#installation).
+
+## Validate changes
+
+For GoReleaser changes, run `goreleaser check`. If archive contents change, use a local snapshot to make sure the archive includes the agent skill under `skills/`.
+
+For Go changes, run these checks before reporting completion.
 
 ```sh
 go vet ./...
 go test -race ./...
 golangci-lint run
 ```
+
+Report failures or skipped checks.
