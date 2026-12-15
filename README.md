@@ -4,12 +4,18 @@
 
 ## Installation
 
-`git-tmp` runs on macOS and Linux and requires Git 2.7 or later.
+Requires Git 2.7 or newer.
 
 Install with Homebrew.
 
 ```sh
 brew install arbourd/tap/git-tmp
+```
+
+Or install with Go.
+
+```sh
+go install github.com/arbourd/git-tmp@latest
 ```
 
 ## Usage
@@ -18,10 +24,9 @@ Run these examples from a Git worktree. A path such as `auth/plan.md` refers to 
 
 ### Write a note
 
-Run `git tmp path` to print the path to `.tmp/`. The command creates `.tmp/` if it does not exist. End a path with `/` to create a folder.
+Run `git tmp path` to get a file path under `.tmp/`. The command creates missing parent directories.
 
 ```sh
-git tmp path auth/
 printf '# Auth plan\n' > "$(git tmp path auth/plan.md)"
 ```
 
@@ -33,12 +38,6 @@ Run `git tmp` or `git tmp ls` to list entries in the current worktree. Use `--al
 git tmp ls --all
 ```
 
-Add `--json` to get JSON output.
-
-```sh
-git tmp ls --all --json
-```
-
 ### Protect a note
 
 Use `pin` to protect a file or folder from removal. If you pin a file inside a folder, `prune` skips the top-level folder that contains it.
@@ -47,11 +46,7 @@ Use `pin` to protect a file or folder from removal. If you pin a file inside a f
 git tmp pin auth/plan.md
 ```
 
-Use `unpin` when the note no longer needs protection.
-
-```sh
-git tmp unpin auth/plan.md
-```
+Run `git tmp unpin auth/plan.md` to remove the protection.
 
 ### Clean up old entries
 
@@ -67,24 +62,22 @@ If the preview lists the entries you want to remove, run the same command withou
 git tmp prune --older 2w
 ```
 
-If you omit `--older`, `git tmp prune` uses the age in Git configuration or defaults to three days. Set a seven-day default with `git config tmp.pruneAge 7d`. You can also specify weeks (`2w`) or Go durations such as 36 hours (`36h`).
+Without `--older`, pruning uses `tmp.pruneAge` from Git configuration or defaults to three days.
 
-### Remove a specific path
-
-Use `rm` to remove a file or folder by path.
-
-```sh
-git tmp rm auth/plan.md
-```
-
-If `auth` is pinned or contains a pin, `git tmp rm --force auth` removes the folder and clears its pins.
-
-If `trash` or `gio trash` is available, `git tmp` sends removed files to the trash. If neither command is available, `git tmp` warns you and deletes the files permanently.
+`git tmp rm` removes a specific path. Removal uses `trash` or `gio trash` when available.
+If neither command is available, `git tmp` warns you and deletes the files permanently.
 
 Keep documents you need to save outside `.tmp/`. `git worktree remove` and `git clean -fdx` can delete `.tmp/`, including pinned files. Tools that disregard Git ignore rules can still scan `.tmp/`.
 
-If another `git-tmp` command comes first on `PATH`, Git can run that copy.
+## Documentation
+
+Run `git tmp -h` for usage. If you installed the man page, run `git tmp --help` to read it.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for an overview of the code.
 
 ## Agent skill
 
-Release archives include the [`git-tmp` skill](skills/git-tmp/SKILL.md). Copy `skills/git-tmp/` from the archive into a folder where your agent looks for skills. The skill explains how to use `.tmp/` for working documents and handoff notes.
+See the [`git-tmp` agent skill](skills/git-tmp/SKILL.md).
+
+## License
+
+[MIT License](LICENSE)
