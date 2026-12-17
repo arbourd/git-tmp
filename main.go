@@ -140,6 +140,27 @@ func processArgs(args []string) (options, error) {
 }
 
 func execute(ctx context.Context, dir string, args []string, stdout io.Writer, warn func(error)) error {
+	// Internal protocol used by the shell completion scripts.
+	if len(args) > 0 && args[0] == "--complete" {
+		prefix := ""
+		if len(args) > 1 {
+			prefix = args[1]
+		}
+		worktree, err := store.Discover(ctx, dir)
+		if err != nil {
+			return err
+		}
+		matches, err := store.Complete(worktree, prefix)
+		if err != nil {
+			return err
+		}
+		for _, match := range matches {
+			if _, err := fmt.Fprintln(stdout, match); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	opts, err := processArgs(args)
 	if err != nil {
 		return err
