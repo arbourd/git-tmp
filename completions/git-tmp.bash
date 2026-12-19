@@ -54,8 +54,7 @@ _git_tmp_unquote() {
 _git_tmp() {
     local start=1 i index=$COMP_CWORD command options
     local candidate positional=0 paths=0
-    local -a args
-    args=()
+    local -a args=()
     if [[ -n ${__git_cmd_idx-} ]]; then
         args=("${words[@]}")
         index=$cword
@@ -133,6 +132,12 @@ _git_tmp() {
             *) return ;;
         esac
         if (( positional )) || [[ ${args[index]} != -* ]]; then
+            case "$command" in
+                rm) ;;
+                path|pin|unpin) (( paths == 0 )) || return ;;
+                *) return ;;
+            esac
+            # Readline replaces only the portion of the word after the last word break.
             local prefix=${args[index]} raw_word=${COMP_WORDS[COMP_CWORD]} replacement_prefix=""
             if [[ $prefix != "$raw_word" && $prefix == *"$raw_word" ]]; then
                 replacement_prefix=${prefix%"$raw_word"}
@@ -140,11 +145,6 @@ _git_tmp() {
                     replacement_prefix=$prefix
                 fi
             fi
-            case "$command" in
-                rm) ;;
-                path|pin|unpin) (( paths == 0 )) || return ;;
-                *) return ;;
-            esac
             local REPLY REPLY_QUOTE REPLY_RETAINED
             _git_tmp_unquote "$replacement_prefix"
             replacement_prefix=$REPLY
