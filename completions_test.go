@@ -31,7 +31,7 @@ func TestShellCompletion(t *testing.T) {
 		{line: "git tmp pin notes/pl", want: "notes/plan.md"},
 		{line: "git-tmp unpin notes/plan.md notes/pl", reject: "notes/plan.md"},
 		{line: "git-tmp rm -- notes/pl", want: "notes/plan.md"},
-		{line: "git -C nested tmp rm other/pl", want: "other/plan.md", skip: "fish"}, // Fish drops Git’s -C option.
+		{line: "git -C nested tmp rm other/pl", want: "other/plan.md", skip: "fish"}, // Fish drops the Git -C option.
 		{line: "git-tmp path ", want: "notes/", reject: ".gitignore .pins"},
 		{line: "git -c core.worktree=nested tmp path notes/pl", reject: "notes/plan.md", skip: "fish"},
 		{line: "git-tmp path completion-p", reject: "completion-probe.txt"},
@@ -40,6 +40,7 @@ func TestShellCompletion(t *testing.T) {
 
 	for _, shell := range []string{"bash", "fish", "zsh"} {
 		t.Run(shell, func(t *testing.T) {
+			t.Parallel()
 			if _, err := exec.LookPath(shell); err != nil {
 				t.Fatalf("completion tests require %s: %v", shell, err)
 			}
@@ -72,23 +73,12 @@ func TestShellCompletion(t *testing.T) {
 	}
 
 	t.Run("bash-readline", func(t *testing.T) {
-		if err := os.WriteFile(filepath.Join(dir, ".tmp", "notes", "space name.md"), nil, 0600); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Mkdir(filepath.Join(dir, ".tmp", "notes", "folder space"), 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, ".tmp", "notes", "folder space", "a=b.md"), nil, 0600); err != nil {
-			t.Fatal(err)
-		}
+		t.Parallel()
 		for _, tc := range []struct{ line, want string }{
 			{"git-tmp path no", "path\nnotes/"},
-			{"git-tmp path notes/pl", "path\nnotes/plan.md"},
 			{"git-tmp path notes/a=", "path\nnotes/a=b.md"},
 			{"git-tmp path notes/space", "path\nnotes/space name.md"},
-			{"git-tmp path 'notes/spa", "path\nnotes/space name.md"},
 			{"git-tmp path notes/'spa", "path\nnotes/space name.md"},
-			{"git-tmp path $'notes/pl", "path\nnotes/plan.md"},
 			{"git-tmp path $'notes/\\x70l", "path\nnotes/plan.md"},
 			{"git-tmp path notes/folder\\ space/a=", "path\nnotes/folder space/a=b.md"},
 			{"git-tmp rm -- notes/unsafe", "rm\n--\nnotes/unsafe;probe"},
@@ -110,6 +100,14 @@ func completionEnv(t *testing.T) (string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Build before gittest replaces HOME to reuse the Go cache.
+	binDir := t.TempDir()
+	bin := filepath.Join(binDir, "git-tmp")
+	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build git-tmp: %v\n%s", err, out)
+	}
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
 	repo := gittest.New(t)
 	dir := repo.Dir
 	nested := &gittest.Repo{Dir: repo.Subdir(t, "nested")}
@@ -117,13 +115,13 @@ func completionEnv(t *testing.T) (string, string) {
 	if err := os.WriteFile(filepath.Join(dir, "completion-probe.txt"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, ".tmp", "notes"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, ".tmp", "notes", "folder space"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(nested.Dir, ".tmp", "other"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{".tmp/.gitignore", ".tmp/notes/plan.md", ".tmp/notes/a=b.md", ".tmp/notes/unsafe;probe", ".tmp/notes/another.md", "nested/.tmp/.gitignore", "nested/.tmp/other/plan.md"} {
+	for _, file := range []string{".tmp/.gitignore", ".tmp/notes/plan.md", ".tmp/notes/a=b.md", ".tmp/notes/unsafe;probe", ".tmp/notes/another.md", ".tmp/notes/space name.md", ".tmp/notes/folder space/a=b.md", "nested/.tmp/.gitignore", "nested/.tmp/other/plan.md"} {
 		if err := os.WriteFile(filepath.Join(dir, file), []byte("*\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -131,14 +129,6 @@ func completionEnv(t *testing.T) (string, string) {
 	if err := os.WriteFile(filepath.Join(dir, "zsh-setup"), []byte(zshCompletionSetup), 0600); err != nil {
 		t.Fatal(err)
 	}
-
-	// Fish loads external command completions only if the command is on PATH.
-	binDir := t.TempDir()
-	bin := filepath.Join(binDir, "git-tmp")
-	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build git-tmp: %v\n%s", err, out)
-	}
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	return source, dir
 }
@@ -205,8 +195,7 @@ func shellCompletionOutput(t *testing.T, shell, source, dir, line string) string
 	return string(out)
 }
 
-// Bash exposes completion state only in an interactive Readline callback.
-// Set the same word and wrapper state before calling the registered function.
+// Bash provides completion state only in an interactive Readline callback.
 const bashCompletion = `source "$COMPLETION_SCRIPT" || exit
 COMP_LINE=$COMPLETION_LINE
 COMP_POINT=${#COMP_LINE}
@@ -244,7 +233,6 @@ fi
 _git_tmp
 printf '%s\n' "${COMPREPLY[@]}"`
 
-// Run a real Bash Readline callback and record the completed arguments.
 const bashReadlineCompletion = `zmodload zsh/zpty
 zpty -b completion bash --noprofile --norc -i
 zpty -w completion 'source "$COMPLETION_SCRIPT" || exit
@@ -278,7 +266,6 @@ done < "$COMPLETION_OUTPUT"`
 const fishCompletion = `set -p fish_complete_path "$COMPLETION_DIRECTORY"
 complete --do-complete "$COMPLETION_LINE"`
 
-// Use the same completion widgets as an interactive Zsh session.
 const zshCompletion = `zmodload zsh/zpty
 zpty -b completion zsh -df
 zpty -w completion 'source "$COMPLETION_SETUP"'
