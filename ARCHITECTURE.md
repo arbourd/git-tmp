@@ -12,7 +12,7 @@
 
 ## Command flow
 
-`execute` parses the command and calls `store.Discover` to resolve the worktree root. It passes that root to the selected operation in `internal/store`. Listing across worktrees uses `store.Worktrees` to find each store and read it in place.
+`execute` parses the command and calls `store.Discover` to resolve the worktree root. It passes that root to the selected operation in `internal/store`. Listing across worktrees uses `store.Worktrees` to find each store and read it in place. Shell completion calls `store.Complete` through an internal CLI command to list matching paths without creating the store.
 
 ## Store
 

@@ -18,6 +18,16 @@ Or install with Go.
 go install github.com/arbourd/git-tmp@latest
 ```
 
+### Shell completions
+
+The [release archives](https://github.com/arbourd/git-tmp/releases) include completion scripts in `completions/`. Keep the scripts in a permanent directory and use absolute paths in shell startup files.
+
+- Bash (4+): Source `completions/git-tmp.bash` from `~/.bashrc`. Load Git's Bash completion first if you use `git tmp`.
+- Zsh: Source `completions/git-tmp.zsh` from `~/.zshrc` after `compinit`.
+- Fish: Copy `completions/git-tmp.fish` to `$XDG_CONFIG_HOME/fish/completions/` (default: `~/.config/fish/completions/`).
+
+Path completion uses the worktree’s `.tmp/` store. In Fish, change directories before using `git tmp` because its Git completer drops `-C <dir>`.
+
 ## Usage
 
 Run these examples from a Git worktree. A path such as `auth/plan.md` refers to `.tmp/auth/plan.md` in that worktree.
