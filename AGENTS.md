@@ -30,3 +30,9 @@ golangci-lint run
 ```
 
 Report failures or skipped checks.
+
+## GitHub Release
+
+Use the installed `github-release` skill. Agents must never push tags or publish releases.
+
+Include commits that change the `git-tmp` command, flags, behavior, or output, or the installed files under `completions/`, `man/`, and `skills/`. Skip commits that change only tests, `README.md`, `AGENTS.md`, `ARCHITECTURE.md`, `.agents/`, `.github/`, or Go module and Renovate updates that do not change behavior.
